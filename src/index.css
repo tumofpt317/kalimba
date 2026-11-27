@@ -1,0 +1,87 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    color-scheme: dark;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: #0d0b0a;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+}
+
+@keyframes tinePluck {
+  0% {
+    transform: translateX(0) scaleY(1);
+  }
+  15% {
+    transform: translateX(-2.2px) scaleY(0.994);
+  }
+  30% {
+    transform: translateX(2px) scaleY(1.003);
+  }
+  45% {
+    transform: translateX(-1.4px) scaleY(0.998);
+  }
+  60% {
+    transform: translateX(1px) scaleY(1.001);
+  }
+  75% {
+    transform: translateX(-0.6px) scaleY(1);
+  }
+  90% {
+    transform: translateX(0.3px) scaleY(1);
+  }
+  100% {
+    transform: translateX(0) scaleY(1);
+  }
+}
+
+@keyframes countdownPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.65);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  80% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.18);
+  }
+}
+
+.animate-tine-pluck {
+  animation: tinePluck 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-countdown-pop {
+  animation: countdownPop 850ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Custom subtle scrollbars for drawers */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(168, 162, 158, 0.2);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(168, 162, 158, 0.35);
+}
