@@ -54,7 +54,9 @@ export const App: React.FC = () => {
   const [customSongs, setCustomSongs] = useState<SongPreset[]>(() => loadCustomSongs());
   const allSongs = useMemo(() => [...BUILTIN_SONGS, ...customSongs], [customSongs]);
 
-  const [activeSongId, setActiveSongId] = useState<string | null>(BUILTIN_SONGS[0].id);
+  const [activeSongId, setActiveSongId] = useState<string | null>(
+    BUILTIN_SONGS[2]?.id || BUILTIN_SONGS[0].id
+  );
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
   const [dismissedWarningSongId, setDismissedWarningSongId] = useState<string | null>(null);
 
@@ -69,12 +71,11 @@ export const App: React.FC = () => {
   );
 
   // Practice playback states
-  const [practiceMode, setPracticeMode] = useState<PracticeMode>('wait');
+  const [practiceMode, setPracticeMode] = useState<PracticeMode>('listen');
   const [speed, setSpeed] = useState<number>(1);
-  const [autoPlayGuide, setAutoPlayGuide] = useState<boolean>(false);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [countdownValue, setCountdownValue] = useState<number | null>(null);
-  const [currentBeat, setCurrentBeat] = useState<number>(-0.6);
+  const [currentBeat, setCurrentBeat] = useState<number>(-0.5);
   const [waitingEventIndex, setWaitingEventIndex] = useState<number | null>(0);
   const [isWaitingForInput, setIsWaitingForInput] = useState<boolean>(false);
   const [satisfiedTines, setSatisfiedTines] = useState<Set<number>>(new Set());
@@ -85,7 +86,7 @@ export const App: React.FC = () => {
   const [hitBursts, setHitBursts] = useState<HitBurst[]>([]);
 
   // Mutable refs for ultra-low-latency loop & input handling
-  const currentBeatRef = useRef<number>(-0.6);
+  const currentBeatRef = useRef<number>(-0.5);
   const nextEventIdxRef = useRef<number>(0);
   const isWaitingRef = useRef<boolean>(false);
   const satisfiedSetRef = useRef<Set<number>>(new Set());
@@ -93,7 +94,6 @@ export const App: React.FC = () => {
   const countdownTimerIdsRef = useRef<number[]>([]);
   const burstSeqRef = useRef<number>(1);
 
-  // Persist custom songs to localStorage
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(customSongs));
@@ -133,14 +133,12 @@ export const App: React.FC = () => {
     [parsedSong, practiceMode]
   );
 
-  // Reset timeline whenever active song changes
   useEffect(() => {
     clearCountdownTimers();
     setIsPlaying(false);
-    resetTimelineToBeat(-0.6);
-  }, [activeSongId, clearCountdownTimers, resetTimelineToBeat]);
+    resetTimelineToBeat(-0.5);
+  }, [activeSongId, parsedSong, clearCountdownTimers, resetTimelineToBeat]);
 
-  // Keep waitingEventIndex synced when toggling between Wait and Rhythm mode
   useEffect(() => {
     if (!parsedSong) return;
     if (practiceMode === 'wait') {
@@ -199,15 +197,14 @@ export const App: React.FC = () => {
 
       if (!parsedSong || !activeSong || countdownValue !== null) return;
 
-      // 1. Wait Mode progression check
+      // 1. Wait Mode progression check (with generous 1.4-beat lookahead so natural playing never lags!)
       if (practiceMode === 'wait' && isPlaying) {
         const targetIdx = nextEventIdxRef.current;
         const targetEvt = parsedSong.events[targetIdx];
         if (!targetEvt) return;
 
-        // Accept input when waiting at the hit line OR slightly anticipating (within 0.30 beats)
         const beatDiff = targetEvt.beat - currentBeatRef.current;
-        if (isWaitingRef.current || beatDiff <= 0.3) {
+        if (isWaitingRef.current || beatDiff <= 1.4) {
           if (targetEvt.tineIndices.includes(tineIndex)) {
             const updatedSet = new Set(satisfiedSetRef.current);
             updatedSet.add(tineIndex);
@@ -215,12 +212,10 @@ export const App: React.FC = () => {
             setSatisfiedTines(updatedSet);
             spawnHitBursts([tineIndex]);
 
-            // Check if all notes of this event/chord have been plucked
             const allDone = targetEvt.tineIndices.every((reqIdx) =>
               updatedSet.has(reqIdx)
             );
             if (allDone) {
-              // Snap beat cleanly if slightly early and advance to next event
               if (currentBeatRef.current < targetEvt.beat) {
                 currentBeatRef.current = targetEvt.beat;
                 setCurrentBeat(targetEvt.beat);
@@ -238,8 +233,8 @@ export const App: React.FC = () => {
         return;
       }
 
-      // 2. Rhythm Mode hit-window feedback spark
-      if (practiceMode === 'rhythm' && isPlaying) {
+      // 2. Rhythm / Listen Mode hit-window feedback spark
+      if (practiceMode !== 'wait' && isPlaying) {
         const nearMatch = parsedSong.events.some(
           (evt) =>
             Math.abs(evt.beat - currentBeatRef.current) <= 0.42 &&
@@ -261,9 +256,6 @@ export const App: React.FC = () => {
     ]
   );
 
-  /**
-   * Starts 3 - 2 - 1 countdown before launching playback
-   */
   const startCountdownAndPlay = useCallback(
     (fromStart = false) => {
       if (!activeSong || !parsedSong || parsedSong.events.length === 0) return;
@@ -283,18 +275,18 @@ export const App: React.FC = () => {
       const t1 = window.setTimeout(() => {
         setCountdownValue(2);
         audioEngine.playCountdownTick(false);
-      }, 720);
+      }, 680);
 
       const t2 = window.setTimeout(() => {
         setCountdownValue(1);
         audioEngine.playCountdownTick(false);
-      }, 1440);
+      }, 1360);
 
       const t3 = window.setTimeout(() => {
         setCountdownValue(null);
         audioEngine.playCountdownTick(true);
         setIsPlaying(true);
-      }, 2160);
+      }, 2040);
 
       countdownTimerIdsRef.current = [t1, t2, t3];
     },
@@ -315,6 +307,16 @@ export const App: React.FC = () => {
   const handleRestart = useCallback(() => {
     startCountdownAndPlay(true);
   }, [startCountdownAndPlay]);
+
+  const handleJumpToPhrase = useCallback(
+    (phraseIdx: number) => {
+      if (!parsedSong) return;
+      const targetPhrase = parsedSong.phrases[phraseIdx];
+      if (!targetPhrase) return;
+      resetTimelineToBeat(Math.max(-0.3, targetPhrase.startBeat - 0.25));
+    },
+    [parsedSong, resetTimelineToBeat]
+  );
 
   // Main Guided Practice Animation Loop
   useEffect(() => {
@@ -350,33 +352,31 @@ export const App: React.FC = () => {
             setCurrentBeat(proposedBeat);
           }
         } else {
-          // All events satisfied: glide gently past the final beat and finish
           const proposedBeat = currentBeatRef.current + dt * beatsPerSec;
           currentBeatRef.current = proposedBeat;
           setCurrentBeat(proposedBeat);
 
           if (proposedBeat >= parsedSong.totalBeats + 0.6) {
             setIsPlaying(false);
-            resetTimelineToBeat(-0.6);
+            resetTimelineToBeat(-0.5);
             return;
           }
         }
       } else {
-        // Rhythm Mode: advance continuously
+        // Rhythm or Listen Mode: advance continuously in strict chronological order
         const proposedBeat = currentBeatRef.current + dt * beatsPerSec;
         currentBeatRef.current = proposedBeat;
         setCurrentBeat(proposedBeat);
 
-        // Optional Auto-Play Guide Audio
-        if (autoPlayGuide) {
+        if (practiceMode === 'listen') {
           let scanIdx = lastAutoPlayedIdxRef.current + 1;
           while (
             scanIdx < parsedSong.events.length &&
             parsedSong.events[scanIdx].beat <= proposedBeat
           ) {
             const evt = parsedSong.events[scanIdx];
-            if (proposedBeat - evt.beat <= 0.25) {
-              audioEngine.pluckChord(evt.tineIndices, 0.8);
+            if (proposedBeat - evt.beat <= 0.35) {
+              audioEngine.pluckChord(evt.tineIndices, 0.84);
               triggerVisualTinePluck(evt.tineIndices);
               spawnHitBursts(evt.tineIndices);
             }
@@ -384,7 +384,6 @@ export const App: React.FC = () => {
             scanIdx++;
           }
         } else {
-          // Keep index pointer caught up in case user toggles Auto-Play mid-song
           while (
             lastAutoPlayedIdxRef.current + 1 < parsedSong.events.length &&
             parsedSong.events[lastAutoPlayedIdxRef.current + 1].beat <= proposedBeat
@@ -395,7 +394,7 @@ export const App: React.FC = () => {
 
         if (proposedBeat >= parsedSong.totalBeats + 0.8) {
           setIsPlaying(false);
-          resetTimelineToBeat(-0.6);
+          resetTimelineToBeat(-0.5);
           return;
         }
       }
@@ -412,13 +411,12 @@ export const App: React.FC = () => {
     countdownValue,
     speed,
     practiceMode,
-    autoPlayGuide,
     resetTimelineToBeat,
     triggerVisualTinePluck,
     spawnHitBursts,
   ]);
 
-  // Computer Keyboard Support (17 keys split across left & right hands + Space for Play/Pause)
+  // Computer Keyboard Support
   useEffect(() => {
     const downKeys = new Set<string>();
 
@@ -471,7 +469,7 @@ export const App: React.FC = () => {
     };
   }, [isDrawerOpen, activeSong, handleUserPluckTine, handleTogglePlay]);
 
-  // Compute highlighted tines on KalimbaBoard for Guided Practice
+  // Highlighted tines on KalimbaBoard: ONLY highlight the single immediate next target note/chord in Wait Mode!
   const highlightedTines = useMemo(() => {
     const set = new Set<number>();
     if (!parsedSong || !activeSong || !isPlaying || countdownValue !== null) {
@@ -481,17 +479,18 @@ export const App: React.FC = () => {
     if (practiceMode === 'wait') {
       const targetEvt =
         waitingEventIndex !== null ? parsedSong.events[waitingEventIndex] : undefined;
-      if (targetEvt && (isWaitingForInput || targetEvt.beat - currentBeat <= 0.45)) {
+      if (targetEvt && (isWaitingForInput || targetEvt.beat - currentBeat <= 0.65)) {
         targetEvt.tineIndices.forEach((idx) => set.add(idx));
       }
       return set;
     }
 
-    // Rhythm mode: softly highlight tines for events crossing hit zone
+    // Rhythm mode: highlight only the closest active event at hit line
     for (const evt of parsedSong.events) {
       const diff = evt.beat - currentBeat;
-      if (diff >= -0.12 && diff <= 0.36) {
+      if (diff >= -0.1 && diff <= 0.28) {
         evt.tineIndices.forEach((idx) => set.add(idx));
+        break;
       }
     }
     return set;
@@ -515,6 +514,14 @@ export const App: React.FC = () => {
   const handleSaveNewSong = (newSong: SongPreset) => {
     setCustomSongs((prev) => [newSong, ...prev]);
     setActiveSongId(newSong.id);
+    setDismissedWarningSongId(null);
+  };
+
+  const handleUpdateSong = (updatedSong: SongPreset) => {
+    setCustomSongs((prev) =>
+      prev.map((s) => (s.id === updatedSong.id ? updatedSong : s))
+    );
+    setActiveSongId(updatedSong.id);
     setDismissedWarningSongId(null);
   };
 
@@ -546,7 +553,6 @@ export const App: React.FC = () => {
 
   return (
     <div className="relative h-dvh w-screen overflow-hidden flex flex-col bg-[#0d0b0a] text-stone-100">
-      {/* Subtle Ambient Warm Wood Backlight */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{
@@ -568,7 +574,6 @@ export const App: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Note Label Switcher: C4/D4 vs 1/2° */}
           <div className="flex items-center p-0.5 rounded-full bg-stone-900/90 border border-stone-800/90 text-xs">
             <button
               type="button"
@@ -594,7 +599,6 @@ export const App: React.FC = () => {
             </button>
           </div>
 
-          {/* Toggle Keyboard Shortcuts on Tines */}
           <button
             type="button"
             onClick={() => setShowShortcuts((v) => !v)}
@@ -609,7 +613,6 @@ export const App: React.FC = () => {
             <span className="hidden sm:inline">Phím tắt</span>
           </button>
 
-          {/* Quick Import Tab Trigger */}
           <button
             type="button"
             onClick={() => setIsDrawerOpen(true)}
@@ -619,7 +622,6 @@ export const App: React.FC = () => {
             <span>Import Tab</span>
           </button>
 
-          {/* Mute Toggle */}
           <button
             type="button"
             onClick={handleToggleMute}
@@ -635,16 +637,14 @@ export const App: React.FC = () => {
         </div>
       </header>
 
-      {/* Main Centered Stage: Practice Controls + Falling Notes Guide + 17-Key Kalimba */}
+      {/* Main Centered Stage */}
       <main className="relative z-10 flex-1 w-full max-w-5xl mx-auto px-2 sm:px-6 pb-3 sm:pb-5 flex flex-col justify-between min-h-0 gap-2.5">
-        {/* Compact Practice Controls */}
         <PracticeControls
           activeSong={activeSong}
           isPlaying={isPlaying}
           isCountingDown={countdownValue !== null}
           practiceMode={practiceMode}
           speed={speed}
-          autoPlayGuide={autoPlayGuide}
           progress={progressRatio}
           warnings={visibleWarnings}
           onDismissWarnings={() =>
@@ -654,7 +654,6 @@ export const App: React.FC = () => {
           onRestart={handleRestart}
           onChangeMode={setPracticeMode}
           onChangeSpeed={setSpeed}
-          onToggleAutoPlayGuide={() => setAutoPlayGuide((v) => !v)}
           onSeekProgress={handleSeekProgress}
           onOpenSongDrawer={() => setIsDrawerOpen(true)}
           onExitSong={() => {
@@ -664,10 +663,10 @@ export const App: React.FC = () => {
           }}
         />
 
-        {/* Unified Instrument & Falling Notes Column (zero gap so notes drop straight onto tines) */}
         <div className="flex-1 min-h-0 flex flex-col justify-end">
           <FallingNotesCanvas
             events={parsedSong?.events || []}
+            phrases={parsedSong?.phrases || []}
             currentBeat={currentBeat}
             isPlaying={isPlaying}
             isWaitingForInput={isWaitingForInput}
@@ -678,8 +677,10 @@ export const App: React.FC = () => {
             showShortcuts={showShortcuts}
             tineMetrics={tineMetrics}
             hitBursts={hitBursts}
-            hasActiveSong={Boolean(activeSong && parsedSong && parsedSong.events.length > 0)}
-            songTitle={activeSong?.title}
+            hasActiveSong={Boolean(
+              activeSong && parsedSong && parsedSong.events.length > 0
+            )}
+            onJumpToPhrase={handleJumpToPhrase}
           />
 
           <KalimbaBoard
@@ -694,7 +695,6 @@ export const App: React.FC = () => {
         </div>
       </main>
 
-      {/* Song Library & Tab Import Drawer */}
       <ImportModal
         isOpen={isDrawerOpen}
         songs={allSongs}
@@ -705,6 +705,7 @@ export const App: React.FC = () => {
           setDismissedWarningSongId(null);
         }}
         onSaveNewSong={handleSaveNewSong}
+        onUpdateSong={handleUpdateSong}
         onDeleteSong={handleDeleteSong}
       />
     </div>

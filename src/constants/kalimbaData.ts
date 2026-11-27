@@ -279,27 +279,53 @@ export const BUILTIN_SONGS: SongPreset[] = [
   {
     id: 'preset-twinkle',
     title: 'Twinkle Twinkle Little Star',
-    subtitle: 'Bản phối êm dịu có hợp âm cơ bản',
-    bpm: 96,
+    subtitle: ' Chia theo từng câu chuẩn nhịp & hợp âm',
+    bpm: 104,
     isPreset: true,
     createdAt: 1,
-    rawTab: `(1 1') 1' 5' 5' (4 6') 6' (1 5') -
-(4 4') 4' (1 3') 3' (5 2') 2' (1 3 1') -
-(5 5') 5' (4 4') 4' (1 3') 3' (5 2') -
-(5 5') 5' (4 4') 4' (1 3') 3' (5 2') -
+    rawTab: `Twinkle twinkle little star
 (1 1') 1' 5' 5' (4 6') 6' (1 5') -
+How I wonder what you are
+(4 4') 4' (1 3') 3' (5 2') 2' (1 3 1') -
+Up above the world so high
+(5 5') 5' (4 4') 4' (1 3') 3' (5 2') -
+Like a diamond in the sky
+(5 5') 5' (4 4') 4' (1 3') 3' (5 2') -
+Twinkle twinkle little star
+(1 1') 1' 5' 5' (4 6') 6' (1 5') -
+How I wonder what you are
 (4 4') 4' (1 3') 3' (5 2') 2' (1 5 1') -`,
   },
   {
     id: 'preset-happy-birthday',
     title: 'Happy Birthday',
-    subtitle: 'Giai điệu quen thuộc cho người mới tập',
-    bpm: 100,
+    subtitle: 'Chuẩn phách lấy đà 3/4 & hòa âm êm tai',
+    bpm: 108,
     isPreset: true,
     createdAt: 2,
-    rawTab: `5 5 (1 6) - (1 5) - 1' - (5 7) - -
-5 5 (5 6) - (5 5) - 2' - (1 3 1') - -
-5 5 (1 5') - 3' - (4 1') - 7 - 6 -
-4' 4' (1 3') - 1' - (5 2') - (1 3 5 1') - -`,
+    rawTab: `Happy birthday to you
+5-5 (4 6) (1 5) 1' (5 7) -
+Happy birthday to you
+5-5 (5 2') 5 2' (1 3 1') -
+Happy birthday dear friend
+5-5 (1 5') 3' (4 1') 7 6 -
+Happy birthday to you
+4'-4' (1 3') 1' (5 2') (1 3 5 1') -`,
+  },
+  {
+    id: 'preset-noi-nay-co-anh',
+    title: 'Nơi Này Có Anh (Sơn Tùng M-TP)',
+    subtitle: 'Từng dòng ứng với 1 câu hát kèm lời',
+    bpm: 136,
+    isPreset: true,
+    createdAt: 3,
+    rawTab: `Em là ai từ đâu bước đến nơi đây dịu dàng chân phương
+6 5 6 1' 2' 3' 3' 2' 1' 7 7 1' 1'
+Em là ai tựa như ánh nắng ban mai ngọt ngào trong sương
+6 5 6 1' 2' 3' 3' 2' 1' 7 7 1' 1'
+Ngắm em thật lâu con tim anh yếu mềm
+1' 7 6 2' 7 7 1' 2' 5 -
+Đắm say từ phút đó từng giây trôi yêu thêm
+1' 7 6 3' 3' 6 2' 2' 1' 1'`,
   },
 ];

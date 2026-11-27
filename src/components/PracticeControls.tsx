@@ -6,13 +6,12 @@ import {
   Music2,
   Hand,
   Timer,
-  Volume2,
-  VolumeX,
+  Headphones,
   X,
 } from 'lucide-react';
 import { SongPreset } from '../constants/kalimbaData';
 
-export type PracticeMode = 'wait' | 'rhythm';
+export type PracticeMode = 'wait' | 'rhythm' | 'listen';
 
 interface PracticeControlsProps {
   activeSong: SongPreset | null;
@@ -20,7 +19,6 @@ interface PracticeControlsProps {
   isCountingDown: boolean;
   practiceMode: PracticeMode;
   speed: number;
-  autoPlayGuide: boolean;
   progress: number;
   warnings: string[];
   onDismissWarnings: () => void;
@@ -28,7 +26,6 @@ interface PracticeControlsProps {
   onRestart: () => void;
   onChangeMode: (mode: PracticeMode) => void;
   onChangeSpeed: (speed: number) => void;
-  onToggleAutoPlayGuide: () => void;
   onSeekProgress: (ratio: number) => void;
   onOpenSongDrawer: () => void;
   onExitSong: () => void;
@@ -42,7 +39,6 @@ export const PracticeControls: React.FC<PracticeControlsProps> = ({
   isCountingDown,
   practiceMode,
   speed,
-  autoPlayGuide,
   progress,
   warnings,
   onDismissWarnings,
@@ -50,14 +46,12 @@ export const PracticeControls: React.FC<PracticeControlsProps> = ({
   onRestart,
   onChangeMode,
   onChangeSpeed,
-  onToggleAutoPlayGuide,
   onSeekProgress,
   onOpenSongDrawer,
   onExitSong,
 }) => {
   return (
     <div className="w-full flex flex-col gap-2">
-      {/* Main Minimalist Control Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 px-1">
         {/* Left: Song Picker Pill */}
         <div className="flex items-center gap-1.5">
@@ -67,7 +61,7 @@ export const PracticeControls: React.FC<PracticeControlsProps> = ({
             className="group flex items-center gap-2 px-3.5 py-2 rounded-full bg-stone-900/90 hover:bg-stone-800/90 border border-stone-800 hover:border-amber-500/40 text-left transition-all cursor-pointer"
           >
             <Music2 className="w-4 h-4 text-amber-400 shrink-0" />
-            <span className="text-xs sm:text-sm font-medium text-stone-100 max-w-[160px] sm:max-w-[220px] truncate">
+            <span className="text-xs sm:text-sm font-medium text-stone-100 max-w-[160px] sm:max-w-[230px] truncate">
               {activeSong ? activeSong.title : 'Chọn bài hát / Import Tab'}
             </span>
             <span className="text-[11px] text-stone-400 group-hover:text-amber-300 transition-colors">
@@ -87,9 +81,9 @@ export const PracticeControls: React.FC<PracticeControlsProps> = ({
           )}
         </div>
 
-        {/* Center/Right: Playback & Mode Controls (shown when a song is selected) */}
+        {/* Center/Right: Playback & Mode Controls */}
         {activeSong && (
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
             {/* Play / Pause & Restart */}
             <div className="flex items-center gap-1.5">
               <button
@@ -120,13 +114,13 @@ export const PracticeControls: React.FC<PracticeControlsProps> = ({
               </button>
             </div>
 
-            {/* Practice Mode Switcher: Wait Mode vs Rhythm Mode */}
+            {/* 3-Way Practice Mode Switcher: Chờ phím | Theo nhịp | Nghe mẫu */}
             <div className="flex items-center p-0.5 rounded-full bg-stone-900/90 border border-stone-800">
               <button
                 type="button"
                 onClick={() => onChangeMode('wait')}
                 title="Dừng chờ đến khi bạn bấm đúng phím"
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
                   practiceMode === 'wait'
                     ? 'bg-stone-800 text-amber-300 shadow-sm'
                     : 'text-stone-400 hover:text-stone-200'
@@ -138,8 +132,8 @@ export const PracticeControls: React.FC<PracticeControlsProps> = ({
               <button
                 type="button"
                 onClick={() => onChangeMode('rhythm')}
-                title="Chạy liên tục theo tốc độ bài hát"
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
+                title="Chạy liên tục theo nhịp để bạn tự đánh theo"
+                className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
                   practiceMode === 'rhythm'
                     ? 'bg-stone-800 text-amber-300 shadow-sm'
                     : 'text-stone-400 hover:text-stone-200'
@@ -148,10 +142,23 @@ export const PracticeControls: React.FC<PracticeControlsProps> = ({
                 <Timer className="w-3.5 h-3.5" />
                 <span>Theo nhịp</span>
               </button>
+              <button
+                type="button"
+                onClick={() => onChangeMode('listen')}
+                title="Đàn tự động gảy mẫu toàn bộ giai điệu bài hát"
+                className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
+                  practiceMode === 'listen'
+                    ? 'bg-stone-800 text-amber-300 shadow-sm'
+                    : 'text-stone-400 hover:text-stone-200'
+                }`}
+              >
+                <Headphones className="w-3.5 h-3.5" />
+                <span>Nghe mẫu</span>
+              </button>
             </div>
 
             {/* Speed Selector (0.5x .. 1.5x) */}
-            <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-stone-900/90 border border-stone-800">
+            <div className="flex items-center gap-0.5 px-1.5 py-1 rounded-full bg-stone-900/90 border border-stone-800">
               {SPEED_OPTIONS.map((opt) => (
                 <button
                   key={opt}
@@ -167,36 +174,11 @@ export const PracticeControls: React.FC<PracticeControlsProps> = ({
                 </button>
               ))}
             </div>
-
-            {/* Optional Guide Sound in Rhythm Mode */}
-            {practiceMode === 'rhythm' && (
-              <button
-                type="button"
-                onClick={onToggleAutoPlayGuide}
-                title={
-                  autoPlayGuide
-                    ? 'Đang bật tiếng đàn mẫu tự động'
-                    : 'Bật tiếng đàn mẫu phát cùng nốt rơi'
-                }
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border transition-colors cursor-pointer ${
-                  autoPlayGuide
-                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-200'
-                    : 'bg-stone-900/90 border-stone-800 text-stone-400 hover:text-stone-200'
-                }`}
-              >
-                {autoPlayGuide ? (
-                  <Volume2 className="w-3.5 h-3.5 text-amber-400" />
-                ) : (
-                  <VolumeX className="w-3.5 h-3.5" />
-                )}
-                <span className="hidden md:inline">Nghe mẫu</span>
-              </button>
-            )}
           </div>
         )}
       </div>
 
-      {/* Interactive Thin Timeline Progress Bar when song is active */}
+      {/* Interactive Thin Timeline Progress Bar */}
       {activeSong && (
         <div
           onClick={(e) => {
@@ -204,7 +186,7 @@ export const PracticeControls: React.FC<PracticeControlsProps> = ({
             const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
             onSeekProgress(ratio);
           }}
-          title="Nhấn để tua vị trí tập luyện"
+          title="Nhấn để tua vị trí câu hát"
           className="group relative h-1.5 w-full rounded-full bg-stone-800/80 overflow-hidden cursor-pointer"
         >
           <div
@@ -214,7 +196,6 @@ export const PracticeControls: React.FC<PracticeControlsProps> = ({
         </div>
       )}
 
-      {/* Gentle non-blocking warning banner if song had out-of-range notes */}
       {warnings.length > 0 && (
         <div className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-200/90 text-xs">
           <span>{warnings[0]}</span>

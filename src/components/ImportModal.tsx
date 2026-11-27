@@ -8,6 +8,7 @@ import {
   AlertTriangle,
   Sparkles,
   FileText,
+  Pencil,
 } from 'lucide-react';
 import { SongPreset } from '../constants/kalimbaData';
 import { parseKalimbaTab, parseUploadedSongFile } from '../utils/TabParser';
@@ -19,11 +20,18 @@ interface ImportModalProps {
   onClose: () => void;
   onSelectSong: (song: SongPreset) => void;
   onSaveNewSong: (song: SongPreset) => void;
+  onUpdateSong: (song: SongPreset) => void;
   onDeleteSong: (songId: string) => void;
 }
 
-const QUICK_SAMPLE_NUMBER = `1 1 5 5 6 6 5 - 4 4 3 3 2 2 (1 3 5) -`;
-const QUICK_SAMPLE_LETTER = `C4 E4 G4 C5 - (F4 A4 C5) - (G4 B4 D5) - (C4 E4 G4 C5)`;
+const QUICK_SAMPLE_LYRIC_TAB = `Em là ai từ đâu bước đến nơi đây dịu dàng chân phương
+6 5 6 1' 2' 3' 3' 2' 1' 7 7 1' 1'
+Em là ai tựa như ánh nắng ban mai ngọt ngào trong sương
+6 5 6 1' 2' 3' 3' 2' 1' 7 7 1' 1'`;
+
+const QUICK_SAMPLE_LETTER = `C4 E4 G4 C5 -
+(F4 A4 C5) - (G4 B4 D5) -
+(C4 E4 G4 C5) -`;
 
 export const ImportModal: React.FC<ImportModalProps> = ({
   isOpen,
@@ -32,11 +40,13 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   onClose,
   onSelectSong,
   onSaveNewSong,
+  onUpdateSong,
   onDeleteSong,
 }) => {
   const [tabView, setTabView] = useState<'library' | 'import'>('library');
+  const [editingSongId, setEditingSongId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
-  const [bpm, setBpm] = useState(96);
+  const [bpm, setBpm] = useState(128);
   const [rawTab, setRawTab] = useState('');
   const [fileError, setFileError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -47,6 +57,23 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   }, [rawTab]);
 
   if (!isOpen) return null;
+
+  const resetForm = () => {
+    setEditingSongId(null);
+    setTitle('');
+    setBpm(128);
+    setRawTab('');
+    setFileError(null);
+  };
+
+  const handleStartEdit = (song: SongPreset) => {
+    setEditingSongId(song.isPreset ? null : song.id);
+    setTitle(song.isPreset ? `${song.title} (Bản sửa)` : song.title);
+    setBpm(song.bpm);
+    setRawTab(song.rawTab);
+    setFileError(null);
+    setTabView('import');
+  };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -72,33 +99,36 @@ export const ImportModal: React.FC<ImportModalProps> = ({
     }
   };
 
-  const handleCreateSong = (e: React.FormEvent) => {
+  const handleSubmitSong = (e: React.FormEvent) => {
     e.preventDefault();
     if (!preview || preview.events.length === 0) return;
 
-    const newSong: SongPreset = {
-      id: `song-${Date.now()}`,
+    const cleanBpm = Math.max(40, Math.min(240, bpm || 128));
+    const songPayload: SongPreset = {
+      id: editingSongId || `song-${Date.now()}`,
       title: title.trim() || 'Bài hát chưa đặt tên',
-      subtitle: `${preview.events.length} nhịp • ${bpm} BPM`,
-      bpm: Math.max(40, Math.min(240, bpm || 96)),
+      subtitle: `${preview.phrases.length} câu • ${preview.noteCount} nốt • ${cleanBpm} BPM`,
+      bpm: cleanBpm,
       rawTab: rawTab.trim(),
       isPreset: false,
       createdAt: Date.now(),
     };
 
-    onSaveNewSong(newSong);
-    setTitle('');
-    setRawTab('');
-    setFileError(null);
+    if (editingSongId) {
+      onUpdateSong(songPayload);
+    } else {
+      onSaveNewSong(songPayload);
+    }
+
+    resetForm();
+    setTabView('library');
     onClose();
   };
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-xs">
-      {/* Backdrop click to close */}
       <div className="flex-1" onClick={onClose} />
 
-      {/* Minimalist Slide-over Drawer */}
       <div className="relative w-full max-w-lg bg-[#141210] border-l border-stone-800/80 h-full flex flex-col shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-5 border-b border-stone-800/70">
@@ -116,7 +146,10 @@ export const ImportModal: React.FC<ImportModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setTabView('import')}
+              onClick={() => {
+                resetForm();
+                setTabView('import');
+              }}
               className={`flex items-center gap-1.5 text-sm font-semibold pb-1 border-b-2 transition-colors cursor-pointer ${
                 tabView === 'import'
                   ? 'border-amber-400 text-stone-100'
@@ -124,7 +157,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               }`}
             >
               <Plus className="w-4 h-4" />
-              <span>Import Tab mới</span>
+              <span>{editingSongId ? 'Chỉnh sửa Tab' : 'Import Tab mới'}</span>
             </button>
           </div>
 
@@ -160,32 +193,38 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                         onSelectSong(song);
                         onClose();
                       }}
-                      className="flex-1 text-left cursor-pointer"
+                      className="flex-1 min-w-0 text-left cursor-pointer"
                     >
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-sm text-stone-100">
+                        <span className="font-semibold text-sm text-stone-100 truncate">
                           {song.title}
                         </span>
                         {song.isPreset && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-stone-800 text-amber-300/90">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-stone-800 text-amber-300/90 shrink-0">
                             Mẫu
                           </span>
                         )}
                       </div>
                       <p className="mt-1 text-xs text-stone-400">
-                        {stats.noteCount} nốt • {stats.chordCount} hợp âm • {song.bpm} BPM
-                      </p>
-                      <p className="mt-1.5 text-[11px] font-mono text-stone-500 truncate max-w-[340px]">
-                        {song.rawTab.replace(/\s+/g, ' ')}
+                        {stats.phrases.length} câu hát • {stats.noteCount} nốt •{' '}
+                        {stats.chordCount} hợp âm • {song.bpm} BPM
                       </p>
                     </button>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1 shrink-0">
                       {isSelected && (
                         <span className="p-1.5 rounded-full bg-amber-500/20 text-amber-300">
                           <Check className="w-4 h-4" />
                         </span>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => handleStartEdit(song)}
+                        title="Xem hoặc chỉnh sửa ký âm"
+                        className="p-2 rounded-full text-stone-400 hover:text-amber-300 hover:bg-stone-800 transition-colors cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
                       {!song.isPreset && (
                         <button
                           type="button"
@@ -203,7 +242,10 @@ export const ImportModal: React.FC<ImportModalProps> = ({
 
               <button
                 type="button"
-                onClick={() => setTabView('import')}
+                onClick={() => {
+                  resetForm();
+                  setTabView('import');
+                }}
                 className="mt-2 flex items-center justify-center gap-2 py-3.5 rounded-2xl border border-dashed border-stone-700 hover:border-amber-500/50 text-stone-300 hover:text-amber-300 text-sm font-medium transition-colors cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
@@ -211,12 +253,12 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               </button>
             </div>
           ) : (
-            <form onSubmit={handleCreateSong} className="flex flex-col gap-5">
+            <form onSubmit={handleSubmitSong} className="flex flex-col gap-5">
               {/* File Upload Strip */}
               <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-stone-900/60 border border-stone-800/80">
                 <div className="flex items-center gap-2.5 text-xs text-stone-300">
                   <FileText className="w-4 h-4 text-amber-400 shrink-0" />
-                  <span>Hỗ trợ tải nhanh file bài hát (.txt hoặc .json)</span>
+                  <span>Tải nhanh từ file (.txt hoặc .json)</span>
                 </div>
                 <input
                   ref={fileInputRef}
@@ -251,7 +293,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                     type="text"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    placeholder="Ví dụ: Canon in C..."
+                    placeholder="Ví dụ: Nơi Này Có Anh..."
                     className="w-full px-3.5 py-2.5 rounded-xl bg-stone-900 border border-stone-800 focus:border-amber-500/60 focus:outline-none text-sm text-stone-100 placeholder:text-stone-600"
                   />
                 </div>
@@ -274,15 +316,15 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="text-xs font-medium text-stone-400">
-                    Ký âm Kalimba (Số hoặc Chữ)
+                    Ký âm theo từng dòng câu hát (hỗ trợ dán kèm lời)
                   </label>
                   <div className="flex items-center gap-2 text-[11px]">
                     <button
                       type="button"
-                      onClick={() => setRawTab(QUICK_SAMPLE_NUMBER)}
+                      onClick={() => setRawTab(QUICK_SAMPLE_LYRIC_TAB)}
                       className="text-amber-400/90 hover:text-amber-300 cursor-pointer"
                     >
-                      + Mẫu số
+                      + Mẫu kèm lời
                     </button>
                     <span className="text-stone-700">•</span>
                     <button
@@ -296,37 +338,55 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                 </div>
 
                 <textarea
-                  rows={6}
+                  rows={8}
                   value={rawTab}
                   onChange={(e) => setRawTab(e.target.value)}
-                  placeholder={`Ví dụ dạng số:\n1 1 5 5 6 6 5 - (1 3 5)\n\nHoặc dạng chữ:\nC4 C4 G4 G4 A4 A4 G4 - (C4 E4 G4)`}
+                  placeholder={`Mỗi dòng nốt nhạc được hiểu là 1 câu hát (có thể dán kèm dòng lời ở trên):\n\nEm là ai từ đâu bước đến nơi đây dịu dàng chân phương\n6 5 6 1' 2' 3' 3' 2' 1' 7 7 1' 1'`}
                   className="w-full px-3.5 py-3 rounded-xl bg-stone-900 border border-stone-800 focus:border-amber-500/60 focus:outline-none text-sm font-mono text-stone-100 placeholder:text-stone-600 leading-relaxed resize-y"
                 />
 
                 <p className="mt-2 text-[11px] text-stone-500 leading-relaxed">
-                  Hỗ trợ quãng tám cao (<code className="text-stone-300">1&apos;</code>,{' '}
-                  <code className="text-stone-300">1&apos;&apos;</code> hoặc{' '}
-                  <code className="text-stone-300">1°</code>,{' '}
-                  <code className="text-stone-300">1°°</code>), hợp âm trong ngoặc đơn{' '}
-                  <code className="text-stone-300">(1 3 5)</code> /{' '}
-                  <code className="text-stone-300">(C4 E4 G4)</code>, và dấu{' '}
-                  <code className="text-stone-300">-</code> làm nhịp nghỉ.
+                  Mỗi dòng nốt sẽ tự động ngắt nghỉ cuối câu. Hỗ trợ dán trực tiếp cả lời bài hát + tab số (<code className="text-stone-300">1&apos;</code>,{' '}
+                  <code className="text-stone-300">1&quot;</code>,{' '}
+                  <code className="text-stone-300">1°</code>), cảm âm (<code className="text-stone-300">do2 re2</code>), nốt chữ (<code className="text-stone-300">C4 E4</code>), hợp âm <code className="text-stone-300">(1 3 5)</code> và dấu nghỉ <code className="text-stone-300">-</code>.
                 </p>
               </div>
 
-              {/* Live Parser Analysis Preview */}
+              {/* Live Parser Phrase Breakdown Preview */}
               {preview && (
-                <div className="p-3.5 rounded-xl bg-stone-900/80 border border-stone-800 flex flex-col gap-2">
+                <div className="p-3.5 rounded-xl bg-stone-900/80 border border-stone-800 flex flex-col gap-2.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="flex items-center gap-1.5 text-stone-300 font-medium">
                       <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                      Kết quả phân tích tự động
+                      Đã nhận diện {preview.phrases.length} câu hát
                     </span>
                     <span className="font-mono text-amber-300">
-                      {preview.events.length} phách • {preview.noteCount} nốt •{' '}
-                      {preview.chordCount} hợp âm
+                      {preview.noteCount} nốt • {preview.chordCount} hợp âm
                     </span>
                   </div>
+
+                  {preview.phrases.length > 0 && (
+                    <div className="max-h-36 overflow-y-auto flex flex-col gap-1.5 pr-1 border-t border-stone-800/80 pt-2">
+                      {preview.phrases.map((ph) => (
+                        <div
+                          key={ph.index}
+                          className="text-[11px] px-2.5 py-1.5 rounded-lg bg-stone-950/70 border border-stone-800/60"
+                        >
+                          {ph.lyric && (
+                            <p className="text-stone-300 font-medium truncate">
+                              Câu {ph.index + 1}: {ph.lyric}
+                            </p>
+                          )}
+                          <p className="font-mono text-amber-300/90 truncate">
+                            {!ph.lyric ? `Câu ${ph.index + 1}: ` : ''}
+                            {ph.eventIndices
+                              .map((idx) => preview.events[idx]?.rawToken)
+                              .join(' ')}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
                   {preview.warnings.map((w, idx) => (
                     <div
@@ -340,19 +400,18 @@ export const ImportModal: React.FC<ImportModalProps> = ({
 
                   {preview.events.length === 0 && (
                     <p className="text-xs text-rose-400">
-                      Chưa tìm thấy nốt hợp lệ nào trong phạm vi 17 phím C trưởng (C4 – E6).
+                      Chưa tìm thấy dòng nốt hợp lệ nào trong phạm vi 17 phím C trưởng (C4 – E6).
                     </p>
                   )}
                 </div>
               )}
 
-              {/* Submit */}
               <button
                 type="submit"
                 disabled={!preview || preview.events.length === 0}
                 className="w-full py-3 rounded-full bg-amber-500 hover:bg-amber-400 disabled:bg-stone-800 disabled:text-stone-500 text-stone-950 font-semibold text-sm transition-all cursor-pointer disabled:cursor-not-allowed"
               >
-                Lưu & Bắt đầu tập bài này
+                {editingSongId ? 'Cập nhật bài hát' : 'Lưu & Bắt đầu tập bài này'}
               </button>
             </form>
           )}
